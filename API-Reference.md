@@ -1,0 +1,168 @@
+# API Reference
+
+HTTP endpoints of the [Android SMS Gateway](https://github.com/capcom6/android-sms-gateway) server. All request/response bodies use **camelCase** JSON keys.
+
+## Endpoints overview
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| `GET` | `/health` | none | Server health check |
+| `POST` | `/api/3rdparty/v1/message` | Basic Auth | Send an SMS (3rd-party / ERPNext) |
+| `POST` | `/api/mobile/v1/device` | Bearer `private_token` (private mode) or Basic Auth | Register the Android device |
+| `GET` | `/api/mobile/v1/device` | Bearer device token | Get device info / status |
+| `GET` | `/api/mobile/v1/message` | Bearer device token | Poll for queued messages |
+| `GET` | `/api/mobile/v1/settings` | Bearer device token | Get device settings |
+| `PUT` | `/api/mobile/v1/settings` | Bearer device token | Update device settings |
+| `POST` | `/api/mobile/v1/message/{id}/status` | Bearer device token | Report delivery status |
+
+SSE endpoints (server → phone push) live under `/api/mobile/v1/events` and wake the phone when a message is queued.
+
+## Health check
+
+```bash
+curl http://SERVER_IP:3000/health
+```
+
+```json
+{"status": "pass", "version": "1.45.2", ...}
+```
+
+## Send an SMS (3rd-party)
+
+```
+POST /api/3rdparty/v1/message
+Authorization: Basic <base64(username:password)>
+Content-Type: application/json
+```
+
+```json
+{
+  "phoneNumbers": ["+967777715787"],
+  "textMessage": { "text": "Hello from SMS Gateway!" },
+  "simNumber": 1,
+  "withDeliveryReport": true
+}
+```
+
+**Response:** HTTP **202 Accepted** — the message is queued:
+
+```json
+{
+  "id": "01J...",
+  "state": "Pending",
+  "createdAt": "2026-08-01T09:00:00Z"
+}
+```
+
+The credentials are the `login:password` shown by the Android app after it registers with the server.
+
+### Request body fields
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `phoneNumbers` | `string[]` | Recipients in E.164 format (`+CC` + number) |
+| `textMessage.text` | `string` | Plain-text SMS body |
+| `dataMessage.data` | `string` | Binary/SMS data payload (alternative to text) |
+| `dataMessage.port` | `int` | Port for data SMS |
+| `simNumber` | `int` | SIM slot (1 or 2) — optional |
+| `withDeliveryReport` | `bool` | Request a delivery report |
+| `isEncrypted` | `bool` | Encrypt with the device's key |
+| `validUntil` | `RFC3339` | Message expiry |
+| `scheduleAt` | `RFC3339` | Deferred send time |
+| `priority` | `int` | Higher values are sent first |
+
+> Phone numbers are validated with libphonenumber — missing/invalid country codes are rejected.
+
+## Device registration (mobile)
+
+```
+POST /api/mobile/v1/device
+Authorization: Bearer <private_token>    (private mode)  or  Basic Auth
+```
+
+**Response:** the app receives its credentials:
+
+```json
+{ "login": "ABC123", "password": "xyz789...", "token": "<device token>", "id": "<device id>" }
+```
+
+## Device info (mobile)
+
+```
+GET /api/mobile/v1/device
+Authorization: Bearer <device token>
+```
+
+Returns the registered device, e.g.:
+
+```json
+{
+  "id": "<device id>",
+  "name": "Main Device",
+  "phone": "+967777715787",
+  "model": "Pixel 6",
+  "externalIp": "192.168.1.20",
+  "batteryLevel": 87,
+  "signalStrength": 22,
+  "simInfo": { "sim1": { "operator": "Yemen Mobile", "number": "+967777715787" } }
+}
+```
+
+> `batteryLevel` and `signalStrength` are reported by the server side; older client builds may not populate them. The SMS Relay app treats them as optional.
+
+## Message DTO
+
+Used when the phone polls or acknowledges messages. Key fields:
+
+```json
+{
+  "id": "01J...",
+  "textMessage": { "text": "Hello" },
+  "dataMessage": { "data": "...", "port": 0 },
+  "phoneNumbers": ["+967777715787"],
+  "simNumber": 1,
+  "withDeliveryReport": true,
+  "isEncrypted": false,
+  "validUntil": "2026-08-01T10:00:00Z",
+  "scheduleAt": null,
+  "priority": 10,
+  "state": "Pending",
+  "createdAt": "2026-08-01T09:00:00Z",
+  "message": "raw gateway payload"
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | `string` | Unique message id (used for idempotency + delivery reports) |
+| `textMessage` | `object?` | `{ text }` for text SMS |
+| `dataMessage` | `object?` | `{ data, port }` for data SMS |
+| `phoneNumbers` | `string[]` | Recipients |
+| `simNumber` | `int?` | Preferred SIM slot |
+| `withDeliveryReport` | `bool` | Whether a report is requested |
+| `isEncrypted` | `bool` | Whether the payload is device-encrypted |
+| `validUntil` | `time?` | Expiry |
+| `scheduleAt` | `time?` | Deferred send |
+| `priority` | `int` | Priority (higher first) |
+| `state` | `string` | `Pending` / `Delivered` / `Failed` / `Cancelled` / ... |
+| `createdAt` | `time` | Creation time |
+| `message` | `string?` | Raw payload (optional) |
+
+## Delivery / inbound events
+
+The server emits events consumed by the phone (SSE) and webhooks:
+
+- `sms:sent` — phone sent the SMS
+- `sms:delivered` — delivery report received
+- `sms:failed` — send or delivery failed
+- `sms:cancelled` — message cancelled
+- `sms:received` — inbound SMS on the phone
+- `system:ping` — keep-alive
+
+The SMS Relay app receives these via its webhook receiver at `sms_relay.api.webhook_receiver.incoming_webhook`.
+
+## Related
+
+- [Private Server Setup](Private-Server-Setup)
+- [Android App Setup](Android-App-Setup)
+- [Testing](Test-and-Troubleshoot)
