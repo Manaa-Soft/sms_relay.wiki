@@ -88,6 +88,13 @@ echo "YOUR_CURRENT_BASE64" | base64 -d
 - Check the server is reachable from the ERPNext server.
 - Check `docker compose logs sms-gateway` for errors.
 
+### "Invalid webhook signature" from the SMS Relay webhook
+
+- The receiver accepts both schemes. Ensure the app's webhook uses the same secret as **SMS Relay Settings → Webhook HMAC Secret**.
+- **App scheme:** the app signs `HMAC-SHA256(secret, raw_body + X-Timestamp)` and sends `X-Signature` + `X-Timestamp`. A stale `X-Timestamp` (> 15 min old, or > 60 s in the future) is rejected.
+- **Legacy scheme:** `X-Webhook-Signature` = `HMAC-SHA256(secret, raw_body)`.
+- Check the Error Log for `SMS Webhook: Invalid webhook signature` / `Unknown event type`.
+
 ### "textMessage" field error
 
 The API requires `textMessage.text`:

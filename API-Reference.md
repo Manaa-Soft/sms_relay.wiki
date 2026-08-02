@@ -152,14 +152,23 @@ Used when the phone polls or acknowledges messages. Key fields:
 
 The server emits events consumed by the phone (SSE) and webhooks:
 
-- `sms:sent` — phone sent the SMS
+- `sms:sent` — phone sent the SMS (carries `partsCount`)
 - `sms:delivered` — delivery report received
-- `sms:failed` — send or delivery failed
+- `sms:failed` — send or delivery failed (carries `reason`)
 - `sms:cancelled` — message cancelled
 - `sms:received` — inbound SMS on the phone
+- `sms:data-received` — inbound data SMS
+- `mms:received` — MMS notification (`subject`, `size`)
+- `mms:downloaded` — MMS downloaded (`body`, `attachments[]`)
+- `app:started` — app booted (`simCards[]` → device heartbeat/SIM refresh)
 - `system:ping` — keep-alive
 
 The SMS Relay app receives these via its webhook receiver at `sms_relay.api.webhook_receiver.incoming_webhook`.
+
+**Webhook signatures.** If `Webhook HMAC Secret` is set, the receiver accepts either scheme:
+
+1. **App scheme (recommended):** `X-Signature` = HMAC-SHA256(secret, `raw_body` + `X-Timestamp`) hex, `X-Timestamp` = unix seconds. Freshness window `now-60s .. now+900s`.
+2. **Legacy:** `X-Webhook-Signature` = HMAC-SHA256(secret, `raw_body`) hex.
 
 ## Related
 
