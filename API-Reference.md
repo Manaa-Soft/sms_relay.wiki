@@ -163,12 +163,32 @@ The server emits events consumed by the phone (SSE) and webhooks:
 - `app:started` — app booted (`simCards[]` → device heartbeat/SIM refresh)
 - `system:ping` — keep-alive
 
-The SMS Relay app receives these via its webhook receiver at `sms_relay.api.webhook_receiver.incoming_webhook`.
+**The app sends webhooks directly** (they are not relayed by the gateway server) using an envelope:
 
-**Webhook signatures.** If `Webhook HMAC Secret` is set, the receiver accepts either scheme:
+```json
+{
+    "id": "unique-webhook-event-id",
+    "webhookId": "webhook-config-id",
+    "event": "sms:received",
+    "deviceId": "device-001",
+    "payload": {
+        "messageId": "gateway-message-id",
+        "sender": "+1234567890",
+        "message": "STOP",
+        "simNumber": 1,
+        "receivedAt": "2026-08-01T09:00:00Z"
+    }
+}
+```
 
-1. **App scheme (recommended):** `X-Signature` = HMAC-SHA256(secret, `raw_body` + `X-Timestamp`) hex, `X-Timestamp` = unix seconds. Freshness window `now-900s .. now+60s`.
+`event` / `deviceId` are on the envelope; all event fields (`sender`, `message`, `simNumber`, `reason`, `partsCount`, `simCards`, …) are nested inside `payload`. Delivery/cancel reports correlate via `payload.messageId` ↔ `SMS Log.gateway_message_id`. The SMS Relay app receives these via its webhook receiver at `sms_relay.api.webhook_receiver.incoming_webhook`.
+
+**Webhook signatures.** The app signs every webhook by default with a random auto-generated key. To verify, set **Webhook HMAC Secret** in SMS Relay Settings to the app's signing key. If set, the receiver accepts either scheme:
+
+1. **App scheme (recommended):** `X-Signature` = HMAC-SHA256(secret, `raw_body` + `X-Timestamp`) hex, `X-Timestamp` = unix seconds. Freshness window `now-900s .. now+60s` (keep device clocks in sync).
 2. **Legacy:** `X-Webhook-Signature` = HMAC-SHA256(secret, `raw_body`) hex.
+
+> **Multi-device:** the signing key is per-device. With multiple phones, set the same key on all of them, or leave `Webhook HMAC Secret` empty (verification skipped; idempotency still dedupes replays).
 
 ## Related
 

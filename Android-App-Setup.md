@@ -47,6 +47,18 @@ After a successful connection, the app shows your auto-generated credentials:
 
 **Save these!** You'll need them for the ERPNext integration ([Webhook Setup](ERPNext-Webhook-Setup)) and as the **Username / Password** on the [SMS Relay SMS Device](https://github.com/Manaa-Soft/sms_relay) record.
 
+## Step 6: Configure webhooks in the app
+
+The **app sends webhooks directly** to your ERPNext site (it is not relayed by the gateway server):
+
+1. In the app, open the **Webhooks** list and add a webhook for each event you want:
+   `sms:delivered`, `sms:failed`, `sms:sent`, `sms:cancelled`, `sms:received`, `sms:data-received`, `mms:received`, `mms:downloaded`, `app:started`, `system:ping`.
+2. URL: `http://YOUR_FRAPPE_SITE/api/method/sms_relay.api.webhook_receiver.incoming_webhook`
+3. **Webhook signing key** — the app signs every webhook with a random key it generates automatically (Webhooks settings). To enable signature verification on ERPNext, copy this key into **SMS Relay Settings → Webhook HMAC Secret**.
+4. **Multi-device:** each phone has its own signing key. Use the same key on every phone, or leave `Webhook HMAC Secret` empty (verification is skipped).
+
+The app POSTs an envelope with the event fields nested in a `payload` object — see [API Reference](API-Reference).
+
 ## How the app communicates
 
 - **Polling / SSE** — the app receives new messages from `GET /api/mobile/v1/message` (Bearer token auth).
