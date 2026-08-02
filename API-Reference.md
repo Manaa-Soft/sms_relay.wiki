@@ -167,7 +167,7 @@ The SMS Relay app receives these via its webhook receiver at `sms_relay.api.webh
 
 **Webhook signatures.** If `Webhook HMAC Secret` is set, the receiver accepts either scheme:
 
-1. **App scheme (recommended):** `X-Signature` = HMAC-SHA256(secret, `raw_body` + `X-Timestamp`) hex, `X-Timestamp` = unix seconds. Freshness window `now-60s .. now+900s`.
+1. **App scheme (recommended):** `X-Signature` = HMAC-SHA256(secret, `raw_body` + `X-Timestamp`) hex, `X-Timestamp` = unix seconds. Freshness window `now-900s .. now+60s`.
 2. **Legacy:** `X-Webhook-Signature` = HMAC-SHA256(secret, `raw_body`) hex.
 
 ## Related
