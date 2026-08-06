@@ -47,15 +47,28 @@ After a successful connection, the app shows your auto-generated credentials:
 
 **Save these!** You'll need them for the ERPNext integration ([Webhook Setup](ERPNext-Webhook-Setup)) and as the **Username / Password** on the [SMS Relay SMS Device](https://github.com/Manaa-Soft/sms_relay) record.
 
-## Step 6: Configure webhooks in the app
+## Step 6: Webhooks (usually automatic — skip unless manual setup is needed)
 
-The **app sends webhooks directly** to your ERPNext site (it is not relayed by the gateway server):
+SMS Relay **self-registers every webhook** via the server's 3rd-party API
+(`POST /api/3rdparty/v1/webhooks`) when you click **Connect Device** on the SMS
+Device record (or call `register_device_webhooks`). No manual per-event setup is
+required.
+
+If the server does not expose the webhook API (or you prefer to configure
+manually), the **app sends webhooks directly** to your ERPNext site (it is not
+relayed by the gateway server):
 
 1. In the app, open the **Webhooks** list and add a webhook for each event you want:
    `sms:delivered`, `sms:failed`, `sms:sent`, `sms:cancelled`, `sms:received`, `sms:data-received`, `mms:received`, `mms:downloaded`, `app:started`, `system:ping`.
 2. URL: `http://YOUR_FRAPPE_SITE/api/method/sms_relay.api.webhook_receiver.incoming_webhook`
 3. **Webhook signing key** — the app signs every webhook with a random key it generates automatically (Webhooks settings). To enable signature verification on ERPNext, copy this key into **SMS Relay Settings → Webhook HMAC Secret**.
 4. **Multi-device:** each phone has its own signing key. Use the same key on every phone, or leave `Webhook HMAC Secret` empty (verification is skipped).
+
+> When self-registration is used, SMS Relay provisions the webhook URL
+> automatically — device-level **Webhook Callback URL** (SMS Device) or
+> **Webhook URL** (SMS Gateway Settings) override the auto-detected site URL.
+> Registrations are stored in **SMS Device → Webhook Registrations**; a
+> `reconcile=1` pass deletes stray entries and re-provisions missing ones.
 
 The app POSTs an envelope with the event fields nested in a `payload` object — see [API Reference](API-Reference).
 

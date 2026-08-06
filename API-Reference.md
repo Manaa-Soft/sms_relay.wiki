@@ -7,7 +7,18 @@ HTTP endpoints of the [Android SMS Gateway](https://github.com/capcom6/android-s
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
 | `GET` | `/health` | none | Server health check |
-| `POST` | `/api/3rdparty/v1/message` | Basic Auth | Send an SMS (3rd-party / ERPNext) |
+| `POST` | `/api/3rdparty/v1/message` | Basic Auth or Bearer JWT | Send an SMS (3rd-party / ERPNext) |
+| `POST` | `/api/3rdparty/v1/auth/token` | Basic Auth | Issue a scoped access token (JWT) |
+| `POST` | `/api/3rdparty/v1/auth/token/refresh` | Bearer refresh token | Refresh a JWT |
+| `DELETE` | `/api/3rdparty/v1/auth/token/{jti}` | Basic Auth | Revoke a JWT |
+| `GET` | `/api/3rdparty/v1/webhooks` | Basic Auth / JWT | List webhook registrations |
+| `POST` | `/api/3rdparty/v1/webhooks` | Basic Auth / JWT | Register a webhook |
+| `DELETE` | `/api/3rdparty/v1/webhooks/{id}` | Basic Auth / JWT | Delete a webhook |
+| `GET` | `/api/3rdparty/v1/inbox` | Basic Auth / JWT | List the device's stored inbox |
+| `POST` | `/api/3rdparty/v1/inbox/refresh` | Basic Auth / JWT | Ask the device to rescan its inbox |
+| `GET` | `/api/3rdparty/v1/messages/{id}` | Basic Auth / JWT | Get the current state of a message |
+| `GET` | `/api/3rdparty/v1/logs` | Basic Auth / JWT | Recent server logs |
+| `GET` / `PUT` | `/api/3rdparty/v1/settings` | Basic Auth / JWT | Read/update gateway settings |
 | `POST` | `/api/mobile/v1/device` | Bearer `private_token` (private mode) or Basic Auth | Register the Android device |
 | `GET` | `/api/mobile/v1/device` | Bearer device token | Get device info / status |
 | `GET` | `/api/mobile/v1/message` | Bearer device token | Poll for queued messages |
@@ -60,18 +71,26 @@ The credentials are the `login:password` shown by the Android app after it regis
 
 | Field | Type | Description |
 |-------|------|-------------|
+| `id` | `string` | Client-supplied unique id (idempotency key) |
 | `phoneNumbers` | `string[]` | Recipients in E.164 format (`+CC` + number) |
 | `textMessage.text` | `string` | Plain-text SMS body |
 | `dataMessage.data` | `string` | Binary/SMS data payload (alternative to text) |
 | `dataMessage.port` | `int` | Port for data SMS |
 | `simNumber` | `int` | SIM slot (1 or 2) — optional |
+| `deviceId` | `string` | Route to a specific device |
 | `withDeliveryReport` | `bool` | Request a delivery report |
 | `isEncrypted` | `bool` | Encrypt with the device's key |
-| `validUntil` | `RFC3339` | Message expiry |
-| `scheduleAt` | `RFC3339` | Deferred send time |
+| `ttl` | `int` | Time-to-live in seconds — **mutually exclusive with `validUntil`** |
+| `validUntil` | `RFC3339` | Absolute message expiry — **mutually exclusive with `ttl`** |
+| `scheduleAt` | `RFC3339` | Deferred send time (must be in the future) |
 | `priority` | `int` | Higher values are sent first |
 
 > Phone numbers are validated with libphonenumber — missing/invalid country codes are rejected.
+>
+> **Validation rules:** sending both `ttl` and `validUntil` throws a
+> `fields conflict: ttl and validUntil` error; a `validUntil` or `scheduleAt`
+> in the past is also rejected. SMS Relay computes one absolute `validUntil`
+> from the configured TTL and omits `scheduleAt` once it is due.
 
 ## Device registration (mobile)
 
@@ -147,6 +166,74 @@ Used when the phone polls or acknowledges messages. Key fields:
 | `state` | `string` | `Pending` / `Delivered` / `Failed` / `Cancelled` / ... |
 | `createdAt` | `time` | Creation time |
 | `message` | `string?` | Raw payload (optional) |
+
+## JWT authentication (3rd-party)
+
+SMS Relay can authenticate with scoped access tokens instead of Basic auth.
+When **Use JWT Authentication** is enabled, it issues a token, caches it
+per device, and refreshes it before expiry; a rejected token falls back to
+Basic auth so a token failure never blocks sending.
+
+```
+POST /api/3rdparty/v1/auth/token
+Authorization: Basic <base64(username:password)>
+Content-Type: application/json
+```
+
+```json
+{ "ttl": 3600, "scopes": ["messages:send", "messages:list", "webhooks:list", "webhooks:write", "inbox:list", "inbox:read", "logs:read", "settings:read"] }
+```
+
+**Response:**
+
+```json
+{
+  "id": "jti-...",
+  "token_type": "Bearer",
+  "access_token": "eyJ...",
+  "expires_at": "2026-08-01T10:00:00Z",
+  "refresh_token": "rt-..."
+}
+```
+
+Refresh with `POST /auth/token/refresh` (Bearer refresh token) or revoke with
+`DELETE /auth/token/{jti}`. Supported scopes include `messages:send`,
+`messages:list`, `messages:read`, `messages:export`, `devices:list`,
+`devices:delete`, `webhooks:list`, `webhooks:write`, `settings:read`,
+`settings:write`, `inbox:list`, `inbox:read`, `logs:read`.
+
+## Webhook self-registration (3rd-party)
+
+SMS Relay registers every event automatically via the server API (used by
+**Connect Device** / `register_device_webhooks`):
+
+```
+POST /api/3rdparty/v1/webhooks
+Authorization: Basic <base64(username:password)>   (or Bearer JWT)
+```
+
+```json
+{ "event": "sms:delivered", "url": "http://YOUR_FRAPPE_SITE/api/method/sms_relay.api.webhook_receiver.incoming_webhook" }
+```
+
+`GET /webhooks` lists existing registrations (matched by `event` + `url` so
+provisioning is idempotent); `DELETE /webhooks/{id}` removes a registration.
+A webhook registration response looks like:
+
+```json
+{ "id": "webhook-id", "deviceId": null, "url": "http://.../incoming_webhook", "event": "sms:delivered", "source": "api" }
+```
+
+## Inbox & message status (3rd-party)
+
+- `GET /api/3rdparty/v1/inbox` — the device's stored inbox (messages that
+  arrived while the site was offline). SMS Relay backfills these into
+  **SMS Queue** (status `Received`), deduplicated by inbox message id.
+- `POST /api/3rdparty/v1/inbox/refresh` — ask the device to rescan its inbox.
+- `GET /api/3rdparty/v1/messages/{id}` — current `state` of a sent message
+  (`Pending` / `Processed` / `Sent` / `Delivered` / `Failed` / `Cancelled` /
+  `Cancelling`). SMS Relay's hourly `sync_delivery_status` job uses this as a
+  fallback when a webhook report was never received.
 
 ## Delivery / inbound events
 
