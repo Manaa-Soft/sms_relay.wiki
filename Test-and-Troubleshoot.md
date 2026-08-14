@@ -98,8 +98,18 @@ echo "YOUR_CURRENT_BASE64" | base64 -d
 
 ### Incoming SMS / delivery reports are not being recorded
 
-- Webhooks are sent **directly from the app**, so the phone needs internet access to the ERPNext site.
-- The app POSTs an envelope: `{id, webhookId, event, deviceId, payload}` — the event fields (`sender`, `message`, `simNumber`, `reason`, …) are inside `payload`. Check the raw request with a tool like webhook.site.
+- Webhooks are **relayed by the gateway server** to the URL you registered (in
+  Private/Cloud mode the phone reports events to the server over the mobile
+  API — it does not post to your site directly). Only the server needs to reach
+  the webhook URL, so no internet connection is required.
+- The webhook URL **must start with `https://`**. If registration fails, the
+  server logs `400 url must start with https://` and nothing is delivered.
+  On a private LAN use a self-signed CA + nginx `:443` and point the gateway
+  container at the CA with `SSL_CERT_FILE` — full recipe:
+  [Webhook Delivery](Webhook-Delivery).
+- Verify the registered URL: `GET /api/3rdparty/v1/webhooks` (Basic auth) — it
+  must carry `https://YOUR_FRAPPE_SITE/api/method/sms_relay.api.webhook_receiver.incoming_webhook`.
+- The server POSTs an envelope: `{id, webhookId, event, deviceId, payload}` — the event fields (`sender`, `message`, `simNumber`, `reason`, …) are inside `payload`. Check the raw request with a tool like webhook.site.
 - Delivery/cancel reports correlate via `payload.messageId` ↔ `SMS Log.gateway_message_id`. Confirm the message was sent through the gateway (SMS Log has a `gateway_message_id`) and the webhook `messageId` matches it.
 
 ### "textMessage" field error

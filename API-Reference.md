@@ -231,11 +231,17 @@ Authorization: Basic <base64(username:password)>   (or Bearer JWT)
 ```
 
 ```json
-{ "event": "sms:delivered", "url": "http://YOUR_FRAPPE_SITE/api/method/sms_relay.api.webhook_receiver.incoming_webhook", "deviceId": "device-id" }
+{ "event": "sms:delivered", "url": "https://YOUR_FRAPPE_SITE/api/method/sms_relay.api.webhook_receiver.incoming_webhook", "deviceId": "device-id" }
 ```
 
 (`deviceId` is included when the device has been registered; the server's
 `WebHookDTO` expects the camelCase key.)
+
+> **The URL must start with `https://`** — the server hard-rejects anything else
+> with `400 url must start with https://` (there is no `allow_http` option).
+> On a private LAN, terminate TLS with nginx in front of Frappe and make the
+> gateway container trust your CA via `SSL_CERT_FILE` — see
+> [Webhook Delivery](Webhook-Delivery).
 
 `GET /webhooks` lists existing registrations (matched by `event` + `url` so
 provisioning is idempotent); `DELETE /webhooks/{id}` removes a registration.
@@ -250,6 +256,8 @@ A webhook registration response looks like:
 - `GET /api/3rdparty/v1/inbox` — the device's stored inbox (messages that
   arrived while the site was offline). SMS Relay backfills these into
   **SMS Queue** (status `Received`), deduplicated by inbox message id.
+  **Note:** the current server returns `501 Not Implemented` here, so webhooks
+  are the only working path for incoming SMS.
 - `POST /api/3rdparty/v1/inbox/refresh` — ask the device to rescan its inbox.
 - `GET /api/3rdparty/v1/messages/{id}` — current `state` of a sent message
   (`Pending` / `Processed` / `Sent` / `Delivered` / `Failed` / `Cancelled` /
@@ -271,7 +279,9 @@ The server emits events consumed by the phone (SSE) and webhooks:
 - `app:started` — app booted (`simCards[]` → device heartbeat/SIM refresh)
 - `system:ping` — keep-alive
 
-**The app sends webhooks directly** (they are not relayed by the gateway server) using an envelope:
+In **Private/Cloud** mode the **gateway server relays** these events to the
+registered webhook URL (the phone reports events to the server over the mobile
+API; it does not post to your site directly) using an envelope:
 
 ```json
 {
@@ -303,3 +313,4 @@ The server emits events consumed by the phone (SSE) and webhooks:
 - [Private Server Setup](Private-Server-Setup)
 - [Android App Setup](Android-App-Setup)
 - [Testing](Test-and-Troubleshoot)
+- [Webhook Delivery](Webhook-Delivery)

@@ -27,9 +27,10 @@ The **gateway server** queues messages and the **Android app** picks them up and
 | 1 | [Private Server Setup](Private-Server-Setup) — run the gateway server (Docker or bare metal) |
 | 2 | [Android App Setup](Android-App-Setup) — connect your phone as a device |
 | 3 | [Testing](Test-and-Troubleshoot) — verify the server, credentials, and SMS sending |
-| 4 | [ERPNext Webhook Setup](ERPNext-Webhook-Setup) — simple webhook-based integration |
-| 5 | [ERPNext Enterprise SMS](ERPNext-Enterprise-SMS) — balance reminders, payment confirmations, overdue alerts |
-| 6 | [API Reference](API-Reference) — server endpoints and message/device schemas |
+| 4 | [Webhook Delivery](Webhook-Delivery) — how receipts/inbound SMS reach ERPNext (https requirement) |
+| 5 | [ERPNext Webhook Setup](ERPNext-Webhook-Setup) — simple webhook-based integration |
+| 6 | [ERPNext Enterprise SMS](ERPNext-Enterprise-SMS) — balance reminders, payment confirmations, overdue alerts |
+| 7 | [API Reference](API-Reference) — server endpoints and message/device schemas |
 
 ## External links
 

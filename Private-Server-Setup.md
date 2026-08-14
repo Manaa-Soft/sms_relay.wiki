@@ -1,8 +1,10 @@
 # Private Server Setup
 
-Self-hosted SMS Gateway with **no domain, no SSL certificate, no HTTPS required**. Runs on your own machine and connects your Android phone as an SMS gateway for ERPNext/Frappe.
+Self-hosted SMS Gateway with **no domain and no public SSL certificate**. Runs on your own machine and connects your Android phone as an SMS gateway for ERPNext/Frappe.
 
-> This setup is for **private/internal use only**. It uses plain HTTP. Only run it on a trusted local network or VPN — never expose port 3000 to the public internet without HTTPS.
+> This setup is for **private/internal use only**. The phone ↔ server and Frappe → server legs use plain HTTP; only run it on a trusted local network or VPN — never expose port 3000 to the public internet without HTTPS.
+>
+> **Note:** *delivery* of webhooks to Frappe (incoming SMS, delivery receipts) still requires an `https://` webhook URL — the gateway server hard-rejects `http://` webhook URLs. See [Webhook Delivery](Webhook-Delivery) for the complete offline TLS recipe.
 
 ## Architecture
 
@@ -24,9 +26,11 @@ Self-hosted SMS Gateway with **no domain, no SSL certificate, no HTTPS required*
 ```
 
 1. Your private server runs on your own machine (no cloud needed).
-2. The Android app connects to your private server via HTTP.
-3. ERPNext sends webhooks to your private server when events occur.
+2. The Android app (insecure build) connects to your private server via HTTP.
+3. ERPNext sends messages to your private server (3rd-party API) — also HTTP.
 4. The server queues messages and the phone picks them up and sends SMS.
+5. Webhook delivery (receipts / inbound SMS) goes **server → Frappe** over an
+   `https://` URL — see [Webhook Delivery](Webhook-Delivery).
 
 ## Prerequisites
 
@@ -114,8 +118,11 @@ services:
     restart: unless-stopped
     ports:
       - "3000:3000"
+    environment:
+      - SSL_CERT_FILE=/app/sms-ca.crt          # only if webhooks use a private CA (see Webhook Delivery)
     volumes:
       - ./config.yml:/app/config.yml:ro
+      - /etc/nginx/ssl/sms-ca.crt:/app/sms-ca.crt:ro   # only if webhooks use a private CA
     depends_on:
       mysql:
         condition: service_healthy
@@ -124,8 +131,11 @@ services:
     image: ghcr.io/android-sms-gateway/server:latest
     container_name: sms-gateway-worker
     restart: unless-stopped
+    environment:
+      - SSL_CERT_FILE=/app/sms-ca.crt          # only if webhooks use a private CA (see Webhook Delivery)
     volumes:
       - ./config.yml:/app/config.yml:ro
+      - /etc/nginx/ssl/sms-ca.crt:/app/sms-ca.crt:ro   # only if webhooks use a private CA
     depends_on:
       mysql:
         condition: service_healthy
@@ -287,6 +297,14 @@ sudo systemctl reload nginx
 
 For public HTTPS access, add certbot: `sudo certbot --nginx -d your-domain.com`.
 
+> **Webhook delivery still needs HTTPS even on a private LAN.** The gateway
+> server rejects any webhook URL that does not start with `https://` (there is
+> no `allow_http` option). To receive delivery receipts and inbound SMS on a
+> private network, terminate TLS on nginx (`listen 443` → `proxy_pass
+> http://127.0.0.1:80` for Frappe) with a self-signed CA and point
+> `SSL_CERT_FILE` in the gateway container at it. Full recipe:
+> [Webhook Delivery](Webhook-Delivery).
+
 ## Security notes
 
 1. **Change the private token** — `openssl rand -base64 32`
@@ -303,4 +321,5 @@ sudo ufw allow from 192.168.1.0/24 to any port 3000
 
 1. [Configure the Android App](Android-App-Setup)
 2. [Test the gateway](Test-and-Troubleshoot)
-3. [Integrate with ERPNext](ERPNext-Webhook-Setup)
+3. [Webhook Delivery (HTTPS) setup](Webhook-Delivery)
+4. [Integrate with ERPNext](ERPNext-Webhook-Setup)

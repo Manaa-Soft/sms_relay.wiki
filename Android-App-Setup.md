@@ -54,15 +54,18 @@ SMS Relay **self-registers every webhook** via the server's 3rd-party API
 Device record (or call `register_device_webhooks`). No manual per-event setup is
 required.
 
-If the server does not expose the webhook API (or you prefer to configure
-manually), the **app sends webhooks directly** to your ERPNext site (it is not
-relayed by the gateway server):
+**How the webhooks are delivered:** in Private/Cloud mode the phone reports
+events to the gateway server over the mobile API (LAN, http) and the **server
+relays** the webhook envelope to the URL you registered. The phone never posts
+to your Frappe site directly. The relayed URL **must start with `https://`** —
+the server returns `400 url must start with https://` otherwise. See
+[Webhook Delivery](Webhook-Delivery) for the LAN TLS setup.
 
-1. In the app, open the **Webhooks** list and add a webhook for each event you want:
-   `sms:delivered`, `sms:failed`, `sms:sent`, `sms:cancelled`, `sms:received`, `sms:data-received`, `mms:received`, `mms:downloaded`, `app:started`, `system:ping`.
-2. URL: `http://YOUR_FRAPPE_SITE/api/method/sms_relay.api.webhook_receiver.incoming_webhook`
-3. **Webhook signing key** — the app signs every webhook with a random key it generates automatically (Webhooks settings). To enable signature verification on ERPNext, copy this key into **SMS Relay Settings → Webhook HMAC Secret**.
-4. **Multi-device:** each phone has its own signing key. Use the same key on every phone, or leave `Webhook HMAC Secret` empty (verification is skipped).
+**Webhook signing key** — the app signs every webhook with a random key it
+generates automatically. To enable signature verification on ERPNext, copy this
+key into **SMS Relay Settings → Webhook HMAC Secret**. Multi-device: each phone
+has its own signing key. Use the same key on every phone, or leave `Webhook
+HMAC Secret` empty (verification is skipped).
 
 > When self-registration is used, SMS Relay provisions the webhook URL
 > automatically — device-level **Webhook Callback URL** (SMS Device) or
@@ -70,7 +73,7 @@ relayed by the gateway server):
 > Registrations are stored in **SMS Device → Webhook Registrations**; a
 > `reconcile=1` pass deletes stray entries and re-provisions missing ones.
 
-The app POSTs an envelope with the event fields nested in a `payload` object — see [API Reference](API-Reference).
+The relayed envelope has the event fields nested in a `payload` object — see [API Reference](API-Reference).
 
 ## How the app communicates
 
