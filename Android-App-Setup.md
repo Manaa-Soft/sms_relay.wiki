@@ -50,7 +50,7 @@ After a successful connection, the app shows your auto-generated credentials:
 ## Step 6: Webhooks (usually automatic — skip unless manual setup is needed)
 
 SMS Relay **self-registers every webhook** via the server's 3rd-party API
-(`POST /api/3rdparty/v1/webhooks`) when you click **Connect Device** on the SMS
+(`POST /api/3rdparty/v1/webhooks`) when you click **Check Device** on the SMS
 Device record (or call `register_device_webhooks`). No manual per-event setup is
 required.
 

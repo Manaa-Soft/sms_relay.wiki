@@ -19,6 +19,8 @@ HTTP endpoints of the [Android SMS Gateway](https://github.com/capcom6/android-s
 | `GET` | `/api/3rdparty/v1/messages/{id}` | Basic Auth / JWT | Get the current state of a message |
 | `GET` | `/api/3rdparty/v1/logs` | Basic Auth / JWT | Recent server logs |
 | `GET` / `PUT` | `/api/3rdparty/v1/settings` | Basic Auth / JWT | Read/update gateway settings |
+| `GET` | `/api/3rdparty/v1/devices` | Basic Auth / JWT | List registered devices (used by **Check Device**) |
+| `GET` | `/api/3rdparty/v1/devices/{id}` | Basic Auth / JWT | Single registered device |
 | `POST` | `/api/mobile/v1/device` | Bearer `private_token` (private mode) or Basic Auth | Register the Android device |
 | `GET` | `/api/mobile/v1/device` | Bearer device token | Get device info / status |
 | `GET` | `/api/mobile/v1/message` | Bearer device token | Poll for queued messages |
@@ -202,6 +204,22 @@ Refresh with `POST /auth/token/refresh` (Bearer refresh token) or revoke with
 `devices:delete`, `webhooks:list`, `webhooks:write`, `settings:read`,
 `settings:write`, `inbox:list`, `inbox:read`, `logs:read`.
 
+## Device check (Check Device / hourly health)
+
+SMS Relay's **Check Device** button and hourly `check_device_health` job probe the
+device through the 3rd-party API. For each candidate URL below, it sends `GET`
+with the device's Basic Auth and uses the **first `200` response**:
+
+1. `{api_base}/devices` — 3rd-party list (e.g. `/api/3rdparty/v1/devices`)
+2. `{server_url}/devices` — server root (Android local server)
+3. `{api_base}/device` — 3rd-party singular path
+4. `{server_url}/device` — local server singular path
+5. `{server_url}/api/mobile/v1/device` — legacy app-facing path
+
+The device is marked **Active** (`is_active = 1`) on success and **Inactive**
+(`is_active = 0`) when every candidate fails. `GET {server_url}/health` (no auth)
+is also queried to capture `battery:level`, `connection:status`, and `version`.
+
 ## Webhook self-registration (3rd-party)
 
 SMS Relay registers every event automatically via the server API (used by
@@ -213,8 +231,11 @@ Authorization: Basic <base64(username:password)>   (or Bearer JWT)
 ```
 
 ```json
-{ "event": "sms:delivered", "url": "http://YOUR_FRAPPE_SITE/api/method/sms_relay.api.webhook_receiver.incoming_webhook" }
+{ "event": "sms:delivered", "url": "http://YOUR_FRAPPE_SITE/api/method/sms_relay.api.webhook_receiver.incoming_webhook", "deviceId": "device-id" }
 ```
+
+(`deviceId` is included when the device has been registered; the server's
+`WebHookDTO` expects the camelCase key.)
 
 `GET /webhooks` lists existing registrations (matched by `event` + `url` so
 provisioning is idempotent); `DELETE /webhooks/{id}` removes a registration.
