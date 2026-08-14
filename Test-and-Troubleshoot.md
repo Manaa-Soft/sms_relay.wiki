@@ -41,7 +41,7 @@ The setup repository includes `test-sms.sh`, which runs all three checks above:
 ./test-sms.sh SERVER_IP USERNAME PASSWORD PHONE_NUMBER
 
 # Example
-./test-sms.sh 192.168.1.15 G9G_SA swlnlea5h-bho2 +967777715787
+./test-sms.sh 192.168.1.15 G9G_SA swlnlea5h-bho2 +1234567890
 ```
 
 It checks the `/health` endpoint (HTTP 200), verifies Base64 encoding round-trips, then sends a test SMS (expects HTTP 202).

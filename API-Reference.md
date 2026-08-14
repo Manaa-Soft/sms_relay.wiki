@@ -50,7 +50,7 @@ Content-Type: application/json
 
 ```json
 {
-  "phoneNumbers": ["+967777715787"],
+  "phoneNumbers": ["+1234567890"],
   "textMessage": { "text": "Hello from SMS Gateway!" },
   "simNumber": 1,
   "withDeliveryReport": true
@@ -120,12 +120,12 @@ Returns the registered device, e.g.:
 {
   "id": "<device id>",
   "name": "Main Device",
-  "phone": "+967777715787",
+  "phone": "+1234567890",
   "model": "Pixel 6",
   "externalIp": "192.168.1.20",
   "batteryLevel": 87,
   "signalStrength": 22,
-  "simInfo": { "sim1": { "operator": "Yemen Mobile", "number": "+967777715787" } }
+  "simInfo": { "sim1": { "operator": "Yemen Mobile", "number": "+1234567890" } }
 }
 ```
 
@@ -140,7 +140,7 @@ Used when the phone polls or acknowledges messages. Key fields:
   "id": "01J...",
   "textMessage": { "text": "Hello" },
   "dataMessage": { "data": "...", "port": 0 },
-  "phoneNumbers": ["+967777715787"],
+  "phoneNumbers": ["+1234567890"],
   "simNumber": 1,
   "withDeliveryReport": true,
   "isEncrypted": false,

@@ -154,8 +154,7 @@ Then recreate the containers: `docker compose up -d`.
 
 ## Other things that matter
 
-- **Phone numbers** must be full E.164 (e.g. `+967777715787`). Short codes like
-  `3735` are rejected: `failed to use phone in row 1: invalid phone number`.
+- **Phone numbers must be full E.164 (country code + number)**, e.g. `+1234567890` — never a local or short number like `3735`. The gateway validates every recipient and rejects anything else with `failed to use phone in row 1: invalid phone number`. The `+` prefix and international country code are required because the server/carrier needs them to know which country's network to route the SMS through — a bare local number is ambiguous and cannot be validated. Always store and send numbers in international format (`+<country code><national number>`), e.g. `+49...` for Germany, `+20...` for Egypt, `+967...` for Yemen.
 - **Device credentials** — with a private token the app registers its own user
   (anonymous registration). Save the `login`/`password` shown in the app and
   put them on the **SMS Device** record.
