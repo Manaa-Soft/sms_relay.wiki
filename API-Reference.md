@@ -239,8 +239,11 @@ Authorization: Basic <base64(username:password)>   (or Bearer JWT)
 
 > **The URL must start with `https://`** — the server hard-rejects anything else
 > with `400 url must start with https://` (there is no `allow_http` option).
-> On a private LAN, terminate TLS with nginx in front of Frappe and make the
-> gateway container trust your CA via `SSL_CERT_FILE` — see
+> The app then POSTs each event **itself** to this URL (it fetches its webhook
+> list from the server via `GET /api/mobile/v1/webhooks` and refreshes it every
+> 24 h / on an FCM push), so the **phone** must be able to reach it and trust its
+> certificate. On a private LAN, terminate TLS with nginx in front of Frappe and
+> install your CA as a user CA on the phone — see
 > [Webhook Delivery](Webhook-Delivery).
 
 `GET /webhooks` lists existing registrations (matched by `event` + `url` so
@@ -279,9 +282,8 @@ The server emits events consumed by the phone (SSE) and webhooks:
 - `app:started` — app booted (`simCards[]` → device heartbeat/SIM refresh)
 - `system:ping` — keep-alive
 
-In **Private/Cloud** mode the **gateway server relays** these events to the
-registered webhook URL (the phone reports events to the server over the mobile
-API; it does not post to your site directly) using an envelope:
+The **app POSTs these events itself** to the registered webhook URL (the server
+is not in the delivery path) using an envelope:
 
 ```json
 {

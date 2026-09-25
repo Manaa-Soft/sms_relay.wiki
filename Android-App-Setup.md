@@ -54,12 +54,19 @@ SMS Relay **self-registers every webhook** via the server's 3rd-party API
 Device record (or call `register_device_webhooks`). No manual per-event setup is
 required.
 
-**How the webhooks are delivered:** in Private/Cloud mode the phone reports
-events to the gateway server over the mobile API (LAN, http) and the **server
-relays** the webhook envelope to the URL you registered. The phone never posts
-to your Frappe site directly. The relayed URL **must start with `https://`** —
-the server returns `400 url must start with https://` otherwise. See
-[Webhook Delivery](Webhook-Delivery) for the LAN TLS setup.
+**How the webhooks are delivered:** the **app POSTs the webhooks itself**, straight
+to the URL registered on the server (it fetches its webhook list from the server
+and then delivers events to each `url` directly — the server does not relay). So
+the **phone** needs network access to the Frappe URL, and the URL must start with
+`https://` (the server rejects `http://` at registration with
+`400 url must start with https://`). See [Webhook Delivery](Webhook-Delivery) for
+the LAN TLS setup.
+
+**After registering webhooks, let the app sync them.** The app refreshes its
+webhook list from the server every 24 hours, when the Cloud Server connection
+starts, or on an FCM push (which needs internet). Offline, toggle the Cloud
+Server connection (or restart the app) so the new entries are fetched; they then
+appear in the app's **Webhooks** screen (read-only for server-registered hooks).
 
 **Webhook signing key** — the app signs every webhook with a random key it
 generates automatically. To enable signature verification on ERPNext, copy this
@@ -73,7 +80,7 @@ HMAC Secret` empty (verification is skipped).
 > Registrations are stored in **SMS Device → Webhook Registrations**; a
 > `reconcile=1` pass deletes stray entries and re-provisions missing ones.
 
-The relayed envelope has the event fields nested in a `payload` object — see [API Reference](API-Reference).
+The app POSTs an envelope with the event fields nested in a `payload` object — see [API Reference](API-Reference).
 
 ## How the app communicates
 

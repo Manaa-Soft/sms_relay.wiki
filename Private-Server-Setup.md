@@ -4,7 +4,7 @@ Self-hosted SMS Gateway with **no domain and no public SSL certificate**. Runs o
 
 > This setup is for **private/internal use only**. The phone ↔ server and Frappe → server legs use plain HTTP; only run it on a trusted local network or VPN — never expose port 3000 to the public internet without HTTPS.
 >
-> **Note:** *delivery* of webhooks to Frappe (incoming SMS, delivery receipts) still requires an `https://` webhook URL — the gateway server hard-rejects `http://` webhook URLs. See [Webhook Delivery](Webhook-Delivery) for the complete offline TLS recipe.
+> **Note:** *delivery* of webhooks to Frappe (incoming SMS, delivery receipts) still requires an `https://` webhook URL that the **phone** can reach — the gateway server hard-rejects `http://` webhook URLs, and the app POSTs the webhooks itself. See [Webhook Delivery](Webhook-Delivery).
 
 ## Architecture
 
@@ -118,11 +118,8 @@ services:
     restart: unless-stopped
     ports:
       - "3000:3000"
-    environment:
-      - SSL_CERT_FILE=/app/sms-ca.crt          # only if webhooks use a private CA (see Webhook Delivery)
     volumes:
       - ./config.yml:/app/config.yml:ro
-      - /etc/nginx/ssl/sms-ca.crt:/app/sms-ca.crt:ro   # only if webhooks use a private CA
     depends_on:
       mysql:
         condition: service_healthy
@@ -131,11 +128,8 @@ services:
     image: ghcr.io/android-sms-gateway/server:latest
     container_name: sms-gateway-worker
     restart: unless-stopped
-    environment:
-      - SSL_CERT_FILE=/app/sms-ca.crt          # only if webhooks use a private CA (see Webhook Delivery)
     volumes:
       - ./config.yml:/app/config.yml:ro
-      - /etc/nginx/ssl/sms-ca.crt:/app/sms-ca.crt:ro   # only if webhooks use a private CA
     depends_on:
       mysql:
         condition: service_healthy
@@ -298,11 +292,12 @@ sudo systemctl reload nginx
 For public HTTPS access, add certbot: `sudo certbot --nginx -d your-domain.com`.
 
 > **Webhook delivery still needs HTTPS even on a private LAN.** The gateway
-> server rejects any webhook URL that does not start with `https://` (there is
-> no `allow_http` option). To receive delivery receipts and inbound SMS on a
-> private network, terminate TLS on nginx (`listen 443` → `proxy_pass
-> http://127.0.0.1:80` for Frappe) with a self-signed CA and point
-> `SSL_CERT_FILE` in the gateway container at it. Full recipe:
+> server rejects any webhook URL that does not start with `https://` (there is no
+> `allow_http` option). The webhooks themselves are POSTed by the **phone** to
+> that URL, so the phone needs to reach Frappe over TLS and trust its
+> certificate — install your self-signed CA as a **user CA on the phone** (the
+> app's network security config trusts user CAs). Terminate TLS on nginx
+> (`listen 443` → `proxy_pass http://127.0.0.1:80` for Frappe). Full recipe:
 > [Webhook Delivery](Webhook-Delivery).
 
 ## Security notes
